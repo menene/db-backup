@@ -1,0 +1,61 @@
+# ============================================================
+#  cron/crontab.example
+#
+#  Copia las entradas que necesites en tu crontab:
+#    crontab -e
+#
+#  Reemplaza /opt/db-backup-guide con la ruta real a este repo.
+# ============================================================
+
+# --- Definir un PATH seguro para cron ---
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+# --- Definir la ruta al repo (editar esto) ---
+BACKUP_SCRIPTS=/opt/db-backup-guide
+
+
+# ════════════════════════════════════════════════════════════
+#  MYSQL
+# ════════════════════════════════════════════════════════════
+
+# Respaldo diario de MySQL a las 2:00 AM
+0 2 * * * $BACKUP_SCRIPTS/mysql/backup.sh >> /var/log/db-backup-mysql.log 2>&1
+
+# Respaldo semanal de MySQL cada domingo a la 1:00 AM (en un log separado)
+0 1 * * 0 $BACKUP_SCRIPTS/mysql/backup.sh >> /var/log/db-backup-mysql-semanal.log 2>&1
+
+
+# ════════════════════════════════════════════════════════════
+#  POSTGRESQL
+# ════════════════════════════════════════════════════════════
+
+# Respaldo diario de PostgreSQL a las 2:30 AM
+30 2 * * * $BACKUP_SCRIPTS/postgresql/backup.sh >> /var/log/db-backup-pg.log 2>&1
+
+
+# ════════════════════════════════════════════════════════════
+#  TRANSFERENCIA A SERVIDOR REMOTO (30 min después de terminar los respaldos)
+# ════════════════════════════════════════════════════════════
+
+# Rsync al servidor remoto a las 3:30 AM
+30 3 * * * $BACKUP_SCRIPTS/transfer/send_rsync.sh >> /var/log/db-transfer.log 2>&1
+
+
+# ════════════════════════════════════════════════════════════
+#  SUBIDA A LA NUBE (después de la transferencia, a las 4:00 AM)
+# ════════════════════════════════════════════════════════════
+
+# Subida a Google Drive a las 4:00 AM
+0 4 * * * $BACKUP_SCRIPTS/cloud/upload_gdrive.sh >> /var/log/db-cloud.log 2>&1
+
+# Subida a MEGA a las 4:30 AM (alternativa a Google Drive)
+# 30 4 * * * $BACKUP_SCRIPTS/cloud/upload_mega.sh >> /var/log/db-cloud.log 2>&1
+
+
+# ════════════════════════════════════════════════════════════
+#  ROTAR LOGS semanalmente (evitar que los archivos de log crezcan indefinidamente)
+# ════════════════════════════════════════════════════════════
+
+# Truncar logs cada lunes a medianoche
+0 0 * * 1 truncate -s 0 /var/log/db-backup-mysql.log /var/log/db-backup-pg.log /var/log/db-transfer.log /var/log/db-cloud.log
